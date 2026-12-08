@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Security
+
+- The Docker image is now based on Alpine 3.25, which fixes the BusyBox and
+  OpenSSL vulnerabilities of the previous base image.
+- The `ws` WebSocket library is updated to 8.23, which fixes a memory-exhaustion
+  denial of service (GHSA-37g9-w4hg-h9qr).
+
 ## [1.2.0] - 2026-11-30
 
 ### Fixed
