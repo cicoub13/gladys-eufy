@@ -93,3 +93,25 @@ export function describeEufyError(err) {
   };
   return { kind, transient: TRANSIENT_KINDS.has(kind), text, message };
 }
+
+/**
+ * Describe a failed device command. eufy-sdk rejects with a
+ * `CommandResultError` when the device refused the command (`code`), or never
+ * answered it (no `code`): whether it was applied is then unknown.
+ *
+ * @param {unknown} err
+ * @param {string} label What the command does.
+ * @returns {Error}
+ */
+export function describeCommandError(err, label) {
+  // Matched by name, like SessionExpiredError above.
+  if (err?.name !== 'CommandResultError') {
+    return new Error(`${label} failed: ${errorToText(err)}`, { cause: err });
+  }
+  return new Error(
+    err.code === undefined
+      ? `${label}: the device did not answer, check its state in the eufy app`
+      : `${label}: refused by the device (eufy code ${err.code})`,
+    { cause: err },
+  );
+}

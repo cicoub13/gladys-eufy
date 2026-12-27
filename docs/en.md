@@ -2,7 +2,7 @@
 
 ## Overview
 
-Bring your eufy Security devices into Gladys: cameras, video doorbells, smart locks, sensors (contact, motion, leak, smoke, CO) and the guard mode of HomeBases. The integration goes through the eufy cloud with the [eufy-sdk](https://github.com/mega-yfue/eufy-sdk) library.
+Bring your eufy Security devices into Gladys: cameras, video doorbells, smart locks, sensors (contact, motion, leak, smoke) and the guard mode of HomeBases. The integration goes through the eufy cloud with the [eufy-sdk](https://github.com/mega-yfue/eufy-sdk) library.
 
 ### Features
 
@@ -10,16 +10,16 @@ Bring your eufy Security devices into Gladys: cameras, video doorbells, smart lo
 - **Doorbell**: a press sets the "doorbell" feature to 1, back to 0 after 5 s.
 - **Motion**: each detection (motion, person, stranger, vehicle, pet, on cameras and PIR sensors) sets the motion sensor to 1, back to 0 after 30 s without a new one.
 - **Locks**: lock from Gladys, battery level. Unlocking needs **Allow unlocking from Gladys** in the configuration: any Gladys user, scene or voice assistant connected to Gladys could then open the door.
-- **Sensors**: door/window opening, water leak, smoke, carbon monoxide, siren active.
+- **Sensors**: door/window opening, water leak, smoke, siren active.
 - **HomeBase**: read and change the guard mode (away, home, schedule, custom 1 to 3, disarmed...). Disarmed and Off need **Allow disarming from Gladys** in the configuration.
-- **Battery**: level, charging, low battery alert.
+- **Battery**: level, charging, low battery alert. Sensors only report the low battery alert.
 - **Scenes**: "eufy doorbell pressed", "eufy motion detected" (filter on person, stranger, vehicle or pet), "eufy package delivered" and "eufy alarm triggered" triggers.
 
 ### Limitations
 
 - **No live video**: Gladys only shows still images.
 - A camera image is only refreshed **after an event** (motion or doorbell), and Gladys considers it expired after one hour.
-- Leak, smoke and CO detection depend on what eufy reports for each model and are not confirmed on every device yet.
+- Leak and smoke detection depend on what eufy reports for each model and are not confirmed on every device yet.
 - If the eufy session expires (the account signed in elsewhere, for instance), the integration reconnects on its own, and eufy may ask for a code or a captcha again.
 
 ## Prerequisites
@@ -51,6 +51,8 @@ Bring your eufy Security devices into Gladys: cameras, video doorbells, smart lo
 - **"The eufy account is temporarily blocked"**: too many attempts. Wait a while without saving the form (each attempt extends the block), then save it again.
 - **"Connected to eufy, but the real-time events could not start"**: the integration retries on its own, with a growing delay. Check the internet access of the Gladys server if it lasts.
 - **Unlocking or disarming refused**: switch on **Allow unlocking from Gladys** or **Allow disarming from Gladys** in the configuration.
+- **"Not confirmed by eufy" when locking or changing the guard mode**: the device did not answer within the few seconds Gladys waits. Its state is updated in Gladys if it confirms later.
+- **"Refused by the device"**: the device rejected the command. Check that the dedicated account has admin rights on it.
 - **No camera image, or an old one**: an image only arrives with a motion or doorbell event. A scene sending the image waits a few seconds for it.
 - **A device is missing**: use **List the raw devices** and open an issue with its output. The output contains the serial numbers of your devices: anonymize them before sharing it.
 - **Anything else**: open the **Logs** tab of the integration in Gladys: the integration writes there what it does and the details of each error.

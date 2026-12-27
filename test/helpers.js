@@ -110,10 +110,18 @@ export function makeFakeSleep() {
  *
  * @param {object} spec
  * @param {string} spec.sn
+ * @param {string} [spec.codec]
  * @param {string[]} spec.capabilities
  * @param {object} [spec.values]
  */
-export function makeFakeDevice({ sn, name, model = 'T0000', capabilities, values = {} }) {
+export function makeFakeDevice({
+  sn,
+  name,
+  model = 'T0000',
+  codec = 'camera',
+  capabilities,
+  values = {},
+}) {
   const calls = { lock: 0, unlock: 0, setMode: [] };
   const caps = new Set(capabilities);
   const dev = {
@@ -121,7 +129,7 @@ export function makeFakeDevice({ sn, name, model = 'T0000', capabilities, values
     name: name ?? `Device ${sn}`,
     model,
     modelName: `Model ${model}`,
-    codec: 'camera',
+    codec,
     stationSn: sn,
     capabilities,
     calls,
@@ -146,6 +154,7 @@ export function makeFakeDevice({ sn, name, model = 'T0000', capabilities, values
   dev.battery = accessor('battery', () => ({
     level: values.batteryLevel,
     charging: values.charging,
+    batteryLow: values.batteryLow,
   }));
   dev.contact = accessor('contact', () => ({ open: values.open }));
   dev.lock = accessor('lock', () => ({

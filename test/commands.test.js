@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { CommandResultError } from '@mega-yfue/eufy-sdk';
 import { createCommands } from '../src/commands.js';
 import { createEventBridge } from '../src/events.js';
 import {
@@ -7,6 +8,7 @@ import {
   makeFakeDevice,
   makeFakeSleep,
   makeFakeTimer,
+  makeRecordingLogger,
   silentLogger,
   statesOf,
 } from './helpers.js';
@@ -32,18 +34,19 @@ async function setup({ timeoutMs, allowUnlock = true, allowDisarm = true } = {})
     sleep: makeFakeSleep(),
     onDevicesChanged: () => {},
   });
+  const logger = makeRecordingLogger();
   const commands = createCommands({
     gladys,
     registry,
     events,
-    logger: silentLogger,
+    logger,
     permissions: () => ({ allowUnlock, allowDisarm }),
     timeoutMs,
   });
-  return { gladys, lock, homebase, commands };
+  return { gladys, lock, homebase, commands, logger };
 }
 
-test('1 locks and 0 unlocks, and the value is published right away', async () => {
+test('1 locks and 0 unlocks, and the value is published once confirmed', async () => {
   const { gladys, lock, commands } = await setup();
   await commands.setValue(LOCK, LOCK_FEATURE, 1);
   await commands.setValue(LOCK, LOCK_FEATURE, '0');
@@ -79,10 +82,64 @@ test('unlocking and disarming are refused unless the configuration allows them',
   assert.deepEqual(statesOf(gladys, LOCK_FEATURE.external_id), [1]);
 });
 
-test('a lock that does not answer fails within the timeout', async () => {
-  const { lock, commands } = await setup({ timeoutMs: 10 });
-  lock.lock = () => ({ lock: () => new Promise(() => {}) });
-  await assert.rejects(commands.setValue(LOCK, LOCK_FEATURE, 1), /no answer from eufy/);
+const flush = () => new Promise((resolve) => setImmediate(resolve));
+
+test('a command confirmed after the timeout fails, then publishes its value', async () => {
+  const { gladys, lock, commands, logger } = await setup({ timeoutMs: 10 });
+  let answer;
+  lock.lock = () => ({ lock: () => new Promise((resolve) => (answer = resolve)) });
+  await assert.rejects(
+    commands.setValue(LOCK, LOCK_FEATURE, 1),
+    /Locking L1: not confirmed by eufy within 10 ms/,
+  );
+  assert.deepEqual(statesOf(gladys, LOCK_FEATURE.external_id), []);
+
+  answer();
+  await flush();
+  assert.deepEqual(statesOf(gladys, LOCK_FEATURE.external_id), [1]);
+  assert.match(logger.lines.info.at(-1), /confirmed late/);
+});
+
+test('a command refused after the timeout is logged, and publishes nothing', async () => {
+  const { gladys, homebase, commands, logger } = await setup({ timeoutMs: 10 });
+  let refuse;
+  homebase.arming = () => ({ setMode: () => new Promise((_, reject) => (refuse = reject)) });
+  await assert.rejects(commands.setValue(HOMEBASE, ARMING_FEATURE, 'away'), /not confirmed/);
+
+  refuse(new CommandResultError('H1', 1224, undefined, 30_000));
+  await flush();
+  assert.deepEqual(statesOf(gladys, ARMING_FEATURE.external_id), []);
+  assert.deepEqual(logger.lines.warn, [
+    'Guard mode of H1: the device did not answer, check its state in the eufy app',
+  ]);
+});
+
+test('a command the device refuses fails with its code, and publishes nothing', async () => {
+  const { gladys, lock, homebase, commands } = await setup();
+  const refused = async () => {
+    throw new CommandResultError('X', 1, -104, 30_000);
+  };
+  lock.lock = () => ({ unlock: refused });
+  homebase.arming = () => ({ setMode: refused });
+  await assert.rejects(commands.setValue(LOCK, LOCK_FEATURE, 0), {
+    message: 'Unlocking L1: refused by the device (eufy code -104)',
+  });
+  await assert.rejects(commands.setValue(HOMEBASE, ARMING_FEATURE, 'home'), {
+    message: 'Guard mode of H1: refused by the device (eufy code -104)',
+  });
+  assert.deepEqual(gladys.fake.states, []);
+});
+
+test('any other command failure keeps its text', async () => {
+  const { lock, commands } = await setup();
+  lock.lock = () => ({
+    lock: async () => {
+      throw new Error('station unreachable');
+    },
+  });
+  await assert.rejects(commands.setValue(LOCK, LOCK_FEATURE, 1), {
+    message: 'Locking L1 failed: station unreachable',
+  });
 });
 
 test('the guard mode is set by name', async () => {

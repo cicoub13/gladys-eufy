@@ -114,6 +114,26 @@ test('readStates skips the values never reported', () => {
   ]);
 });
 
+test('a sensor reports its low battery flag, without a level nor a charge', () => {
+  const values = { open: false, batteryLow: true };
+  const dev = makeFakeDevice({
+    sn: 'S1',
+    codec: 'sensor',
+    capabilities: ['contact', 'battery'],
+    values,
+  });
+  const device = buildDevice(gladys, dev);
+  assert.deepEqual(keysOf(device), ['opening', 'battery_low']);
+  assert.equal(device.features[1].category, DEVICE_FEATURE_CATEGORIES.BATTERY_LOW);
+  assert.equal(device.features[1].type, DEVICE_FEATURE_TYPES.BATTERY_LOW.BINARY);
+  const low = () => readStates(dev).find((state) => state.key === 'battery_low');
+  assert.deepEqual(low(), { key: 'battery_low', value: 1 });
+  values.batteryLow = false;
+  assert.deepEqual(low(), { key: 'battery_low', value: 0 });
+  delete values.batteryLow;
+  assert.equal(low(), undefined, 'never reported: nothing is published');
+});
+
 test('a keypad reports its low battery flag', () => {
   const dev = makeFakeDevice({ sn: 'K1', capabilities: ['keypad'], values: { batteryLow: true } });
   assert.deepEqual(keysOf(buildDevice(gladys, dev)), ['battery_low']);

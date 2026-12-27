@@ -77,6 +77,12 @@ export function batteryLevel(dev) {
 }
 
 /**
+ * Whether the device reports the level and the charge of its battery: a sensor
+ * has the `battery` capability too, but only for its low battery flag.
+ */
+const hasCell = (dev) => dev.has('battery') && dev.codec !== 'sensor';
+
+/**
  * The features a device can carry, in display order. `key` is the stable
  * suffix of the feature external_id.
  */
@@ -199,7 +205,7 @@ export const FEATURES = [
   {
     key: 'battery',
     name: 'Battery',
-    when: (dev) => dev.has('battery') || batteryLevel(dev) !== undefined,
+    when: (dev) => hasCell(dev) || batteryLevel(dev) !== undefined,
     feature: {
       category: CATEGORIES.BATTERY,
       type: TYPES.BATTERY.INTEGER,
@@ -215,7 +221,7 @@ export const FEATURES = [
   {
     key: 'charging',
     name: 'Charging',
-    when: has('battery'),
+    when: hasCell,
     feature: {
       category: CATEGORIES.BATTERY,
       type: TYPES.BATTERY.CHARGING,
@@ -240,9 +246,10 @@ export const FEATURES = [
       min: 0,
       max: 1,
     },
-    // Only the keypad reports it as a value; the other devices raise a
-    // `batteryAlert` event instead (see events.js).
-    read: (dev) => bool(dev.keypad?.()?.batteryLow),
+    // 1 = low. Only the sensors (and the keypad, once eufy-sdk exposes it)
+    // report it as a value; the other devices raise a `batteryAlert` event
+    // instead (see events.js).
+    read: (dev) => bool(dev.battery?.()?.batteryLow ?? dev.keypad?.()?.batteryLow),
   },
 ];
 

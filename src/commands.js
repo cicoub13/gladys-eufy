@@ -1,30 +1,24 @@
 // -----------------------------------------------------------------------------
 // Gladys commands (onSetValue) -> eufy.
 //
-// Gladys waits 5 s for the acknowledgement: each command gets 4 s, then fails
-// with a clear message instead of timing out silently. eufy lock and guard mode
-// writes are fire-and-forget on the eufy side, so the requested value is
-// published right away; if the device does not follow, eufy-sdk raises
-// `commandUnconfirmed` and events.js publishes the value actually observed.
+// Gladys waits 5 s for the acknowledgement, and an integration cannot extend
+// it. eufy-sdk waits up to 30 s for the answer of the device, and rejects with
+// a `CommandResultError` when the device refuses. So Gladys gets an answer
+// within 4 s, and a slower command is followed until eufy-sdk settles it: the
+// value is published only once the command went through, even late.
+//
+// Some devices are still written without reading their answer: when such a
+// device does not follow, eufy-sdk raises `commandUnconfirmed` and events.js
+// publishes the value actually observed.
 // -----------------------------------------------------------------------------
 
+import { describeCommandError } from './errors.js';
 import { deviceIds, isArmingMode } from './mapping.js';
 
 export const COMMAND_TIMEOUT_MS = 4_000;
 
 /** Guard modes that disarm the HomeBase. */
 const DISARMING_MODES = new Set(['off', 'disarmed']);
-
-function withTimeout(promise, ms, label) {
-  let timer;
-  const timeout = new Promise((_, reject) => {
-    timer = setTimeout(
-      () => reject(new Error(`${label}: no answer from eufy within ${ms} ms`)),
-      ms,
-    );
-  });
-  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
-}
 
 /**
  * Lock command value. `Number('')`, `Number(null)` and `Number(false)` are all
@@ -71,6 +65,45 @@ export function createCommands({
     throw new Error(`Unknown eufy device ${device.external_id} (is the integration connected?)`);
   }
 
+  /**
+   * Publish `value` once eufy confirms the command. Rejects when the command
+   * fails, or when it is still pending after `timeoutMs`: its outcome is then
+   * published or logged when it comes.
+   */
+  function confirm(command, { label, featureId, value }) {
+    return new Promise((resolve, reject) => {
+      let late = false;
+      const timer = setTimeout(() => {
+        late = true;
+        reject(
+          new Error(
+            `${label}: not confirmed by eufy within ${timeoutMs} ms, the state will be updated if the device confirms it`,
+          ),
+        );
+      }, timeoutMs);
+      command
+        .then(
+          () => {
+            clearTimeout(timer);
+            if (late) {
+              logger.info(`${label}: confirmed late by eufy`);
+            }
+            return events.publish(featureId, value, { force: true });
+          },
+          (err) => {
+            clearTimeout(timer);
+            const error = describeCommandError(err, label);
+            if (late) {
+              logger.warn(error.message);
+            }
+            throw error;
+          },
+        )
+        // Once late, the promise is already rejected: these do nothing.
+        .then(resolve, reject);
+    });
+  }
+
   return {
     /**
      * @param {object} device Gladys device
@@ -95,8 +128,11 @@ export function createCommands({
           throw new Error(`${dev.sn} cannot be locked from Gladys`);
         }
         logger.info(`${locked ? 'Locking' : 'Unlocking'} ${dev.sn}`);
-        await withTimeout(locked ? lock.lock() : lock.unlock(), timeoutMs, 'Lock');
-        await events.publish(featureId, locked ? 1 : 0, { force: true });
+        await confirm(locked ? lock.lock() : lock.unlock(), {
+          label: `${locked ? 'Locking' : 'Unlocking'} ${dev.sn}`,
+          featureId,
+          value: locked ? 1 : 0,
+        });
         return;
       }
 
@@ -114,8 +150,11 @@ export function createCommands({
           throw new Error(`The guard mode of ${dev.sn} cannot be changed from Gladys`);
         }
         logger.info(`Setting the guard mode of ${dev.sn} to ${value}`);
-        await withTimeout(dev.arming().setMode(value), timeoutMs, 'Guard mode');
-        await events.publish(featureId, { text: value }, { force: true });
+        await confirm(dev.arming().setMode(value), {
+          label: `Guard mode of ${dev.sn}`,
+          featureId,
+          value: { text: value },
+        });
         return;
       }
 
