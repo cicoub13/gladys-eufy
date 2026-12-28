@@ -11,7 +11,7 @@
 # end-to-end encrypted camera data): keep the base image on a 24.5+ release.
 # -----------------------------------------------------------------------------
 
-FROM node:24-alpine@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
 
 # dumb-init: handles signals (SIGTERM) correctly for a graceful shutdown.
 # BusyBox is upgraded past the base image's 1.38.0-r9 (CVE-2026-124747) until
