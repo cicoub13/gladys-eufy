@@ -2,6 +2,27 @@
 
 ## [Unreleased]
 
+### Changed
+
+- eufy-sdk 0.6.0: locking, unlocking and changing the guard mode now wait for
+  the answer of the device. A command it refuses fails with a clear error,
+  instead of showing a state that was never applied. When the device is slow to
+  answer, Gladys reports the command as not confirmed, then updates the state if
+  the device confirms it.
+- Sensors no longer offer a battery level or a charging state: eufy does not
+  report real ones for them. On a sensor already in Gladys, these two values
+  stop updating; the "Update" button of the Discovery tab removes them.
+
+### Fixed
+
+- The low battery feature of the contact and motion sensors now follows the
+  value eufy reports, in both directions.
+
+### Removed
+
+- Carbon monoxide detection: eufy-sdk no longer reports it. On a device already
+  in Gladys, the carbon monoxide value stops updating: do not rely on it.
+
 ## [1.2.1] - 2026-12-18
 
 ### Security

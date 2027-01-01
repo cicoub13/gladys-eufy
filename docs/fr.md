@@ -2,7 +2,7 @@
 
 ## Présentation
 
-Intégrez vos appareils eufy Security dans Gladys : caméras, sonnettes vidéo, serrures connectées, capteurs (ouverture, mouvement, fuite, fumée, CO) et mode d'armement des HomeBase. L'intégration passe par le cloud eufy, avec la librairie [eufy-sdk](https://github.com/mega-yfue/eufy-sdk).
+Intégrez vos appareils eufy Security dans Gladys : caméras, sonnettes vidéo, serrures connectées, capteurs (ouverture, mouvement, fuite, fumée) et mode d'armement des HomeBase. L'intégration passe par le cloud eufy, avec la librairie [eufy-sdk](https://github.com/mega-yfue/eufy-sdk).
 
 ### Fonctionnalités
 
@@ -10,16 +10,16 @@ Intégrez vos appareils eufy Security dans Gladys : caméras, sonnettes vidéo, 
 - **Sonnette** : un appui passe la fonctionnalité « sonnette » à 1, puis elle revient à 0 au bout de 5 s.
 - **Mouvement** : chaque détection passe le capteur de mouvement à 1, puis il revient à 0 au bout de 30 s sans nouvelle détection. Sont concernés les mouvements, personnes, inconnus, véhicules et animaux, sur les caméras comme sur les capteurs PIR.
 - **Serrures** : verrouiller depuis Gladys, avec leur niveau de batterie. Le déverrouillage demande d'activer **Autoriser le déverrouillage depuis Gladys** dans la configuration : tout utilisateur, toute scène ou tout assistant vocal relié à Gladys pourrait alors ouvrir la porte.
-- **Capteurs** : ouverture de porte ou de fenêtre, fuite d'eau, fumée, monoxyde de carbone, sirène active.
+- **Capteurs** : ouverture de porte ou de fenêtre, fuite d'eau, fumée, sirène active.
 - **HomeBase** : lire et changer le mode d'armement (absent, à la maison, planning, personnalisé 1 à 3, désarmé…). Désarmé et Off demandent d'activer **Autoriser le désarmement depuis Gladys** dans la configuration.
-- **Batterie** : niveau, charge en cours, alerte de batterie faible.
+- **Batterie** : niveau, charge en cours, alerte de batterie faible. Les capteurs ne remontent que l'alerte de batterie faible.
 - **Scènes** : déclencheurs « Sonnette eufy pressée », « Mouvement détecté par eufy » (filtrable par personne, inconnu, véhicule ou animal), « Colis livré » et « Alarme eufy déclenchée ».
 
 ### Limites
 
 - **Pas de vidéo en direct** : Gladys n'affiche que des images fixes.
 - L'image d'une caméra n'est mise à jour **qu'après un événement** (mouvement ou sonnette). Gladys la considère comme expirée au bout d'une heure.
-- La détection de fuite, de fumée et de CO dépend de ce qu'eufy remonte pour chaque modèle. Ces valeurs ne sont pas encore confirmées sur tous les appareils.
+- La détection de fuite et de fumée dépend de ce qu'eufy remonte pour chaque modèle. Ces valeurs ne sont pas encore confirmées sur tous les appareils.
 - Si la session eufy expire (par exemple parce que le compte s'est connecté ailleurs), l'intégration se reconnecte d'elle-même. eufy peut alors redemander un code ou un captcha.
 
 ## Prérequis
@@ -50,6 +50,8 @@ Le bouton **Tester la connexion** indique l'état et le nombre d'appareils trouv
 - **« Le compte eufy est temporairement bloqué »** : trop de tentatives. Patientez sans enregistrer le formulaire (chaque tentative prolonge le blocage), puis enregistrez-le de nouveau.
 - **« Connecté à eufy, mais les événements temps réel n'ont pas pu démarrer »** : l'intégration réessaie d'elle-même, avec un délai croissant. Si cela dure, vérifiez l'accès à internet du serveur Gladys.
 - **Déverrouillage ou désarmement refusé** : activez **Autoriser le déverrouillage depuis Gladys** ou **Autoriser le désarmement depuis Gladys** dans la configuration.
+- **« Not confirmed by eufy » au verrouillage ou au changement de mode d'armement** : l'appareil n'a pas répondu dans les quelques secondes que Gladys lui accorde. Son état est mis à jour dans Gladys s'il confirme plus tard.
+- **« Refused by the device »** : l'appareil a rejeté la commande. Vérifiez que le compte dédié a les droits administrateur dessus.
 - **Pas d'image de caméra, ou une image ancienne** : une image n'arrive qu'avec un événement de mouvement ou de sonnette. Une scène qui envoie l'image l'attend quelques secondes.
 - **Un appareil est absent** : utilisez **Lister les appareils bruts** et ouvrez une issue avec ce qu'elle écrit. Ce contenu comprend les numéros de série de vos appareils : anonymisez-les avant de le partager.
 - **Autre problème** : ouvrez l'onglet **Logs** de l'intégration dans Gladys : l'intégration y écrit ce qu'elle fait et le détail de chaque erreur.
