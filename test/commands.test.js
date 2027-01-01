@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CommandResultError } from '@mega-yfue/eufy-sdk';
+import { CommandResultError, Device } from '@mega-yfue/eufy-sdk';
 import { createCommands } from '../src/commands.js';
 import { createEventBridge } from '../src/events.js';
+import { ARMING_MODES } from '../src/mapping.js';
 import {
   connectFakeGladys,
   makeFakeDevice,
@@ -18,13 +19,17 @@ const LOCK_FEATURE = { external_id: 'ext:eufy-test:eufy:L1:lock' };
 const HOMEBASE = { external_id: 'ext:eufy-test:eufy:H1' };
 const ARMING_FEATURE = { external_id: 'ext:eufy-test:eufy:H1:arming' };
 
-async function setup({ timeoutMs, allowUnlock = true, allowDisarm = true } = {}) {
-  const gladys = await connectFakeGladys({ created: ['L1', 'H1'] });
+async function setup({
+  timeoutMs,
+  allowUnlock = true,
+  allowDisarm = true,
+  homebase = makeFakeDevice({ sn: 'H1', capabilities: ['arming', 'siren'] }),
+} = {}) {
+  const gladys = await connectFakeGladys({ created: ['L1', homebase.sn] });
   const lock = makeFakeDevice({ sn: 'L1', capabilities: ['lock'], values: { locked: false } });
-  const homebase = makeFakeDevice({ sn: 'H1', capabilities: ['arming', 'siren'] });
   const registry = new Map([
     ['L1', lock],
-    ['H1', homebase],
+    [homebase.sn, homebase],
   ]);
   const events = createEventBridge({
     gladys,
@@ -78,7 +83,7 @@ test('unlocking and disarming are refused unless the configuration allows them',
     await assert.rejects(commands.setValue(HOMEBASE, ARMING_FEATURE, mode), /Allow disarming/);
   }
   await commands.setValue(HOMEBASE, ARMING_FEATURE, 'home');
-  assert.deepEqual(homebase.calls.setMode, ['home']);
+  assert.deepEqual(homebase.calls.setMode, [1]);
   assert.deepEqual(statesOf(gladys, LOCK_FEATURE.external_id), [1]);
 });
 
@@ -142,11 +147,41 @@ test('any other command failure keeps its text', async () => {
   });
 });
 
-test('the guard mode is set by name', async () => {
+test('the guard mode is set by its wire integer', async () => {
   const { gladys, homebase, commands } = await setup();
   await commands.setValue(HOMEBASE, ARMING_FEATURE, 'away');
-  assert.deepEqual(homebase.calls.setMode, ['away']);
+  assert.deepEqual(homebase.calls.setMode, [0]);
   assert.deepEqual(statesOf(gladys, ARMING_FEATURE.external_id), ['away']);
+});
+
+test('eufy-sdk accepts every guard mode offered', async () => {
+  // A real eufy-sdk device: only the transport is replaced, so nothing leaves.
+  const model = 'T8030';
+  const sn = `${model}N0000000000`;
+  const sent = [];
+  const homebase = Device.fromRecord(sn, { sn, model, params: { 1224: '1' } });
+  homebase.bindActions(
+    {
+      channel: 0,
+      codec: homebase.codec,
+      model,
+      serial: sn,
+      paramIds: new Set([1224]),
+      accountName: 'user',
+    },
+    { dispatch: async (command) => void sent.push(command.payload.mode_type) },
+  );
+  const { gladys, commands } = await setup({ homebase });
+  const device = { external_id: `ext:eufy-test:eufy:${sn}` };
+  const feature = { external_id: `${device.external_id}:arming` };
+  for (const { value } of Object.values(ARMING_MODES)) {
+    await commands.setValue(device, feature, value);
+  }
+  assert.deepEqual(sent, [0, 1, 2, 3, 4, 5, 6, 47, 63]);
+  assert.deepEqual(
+    statesOf(gladys, feature.external_id),
+    Object.values(ARMING_MODES).map((mode) => mode.value),
+  );
 });
 
 test('an unknown guard mode is refused', async () => {

@@ -39,7 +39,7 @@ are in `CHANGELOG.md`.
   are retried (60 s, ×2, cap 15 min); `credentials` / `locked` / unknown wait for the user to
   save the form again. `sessionExpired` carries `retryAfterMs`: honour it.
 - `arming().mode` answers the WIRE integer (0 away, 1 home, 2 schedule, 3-5 custom, 6 off,
-  47 geo, 63 disarmed: `mapping.ARMING_MODES`); `setMode` takes the names.
+  47 geo, 63 disarmed: `mapping.ARMING_MODES`); `setMode` is given the same integer.
 - `lock().locked` / `lock().battery`: a lock carries its own battery, not the `battery`
   capability.
 - `leak` / `smoke` / `co` getters are on GUESSED params (provenance `guessed`): they may stay
