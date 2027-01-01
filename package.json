@@ -1,6 +1,6 @@
 {
   "name": "gladys-eufy",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "private": true,
   "description": "Eufy Security (cameras, doorbells, locks, sensors) external integration for Gladys Assistant.",
   "type": "module",

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.3.0] - 2027-01-01
+
 ### Changed
 
 - eufy-sdk 0.6.0: locking, unlocking and changing the guard mode now wait for
