@@ -13,7 +13,7 @@
 // -----------------------------------------------------------------------------
 
 import { describeCommandError } from './errors.js';
-import { deviceIds, isArmingMode } from './mapping.js';
+import { ARMING_MODES, deviceIds, isArmingMode } from './mapping.js';
 
 export const COMMAND_TIMEOUT_MS = 4_000;
 
@@ -150,7 +150,8 @@ export function createCommands({
           throw new Error(`The guard mode of ${dev.sn} cannot be changed from Gladys`);
         }
         logger.info(`Setting the guard mode of ${dev.sn} to ${value}`);
-        await confirm(dev.arming().setMode(value), {
+        const mode = Number(Object.keys(ARMING_MODES).find((k) => ARMING_MODES[k].value === value));
+        await confirm(dev.arming().setMode(mode), {
           label: `Guard mode of ${dev.sn}`,
           featureId,
           value: { text: value },

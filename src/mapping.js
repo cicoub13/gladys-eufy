@@ -23,7 +23,7 @@ export const EXTERNAL_ID_TYPE = 'eufy';
 
 /**
  * Guard modes, by the wire integer `arming().mode` reports. Labels are what the
- * eufy app shows. `setMode` accepts the names.
+ * eufy app shows. `setMode` is given the integer: eufy-sdk 0.8 refuses the names.
  */
 export const ARMING_MODES = {
   0: { value: 'away', label: 'Away' },
